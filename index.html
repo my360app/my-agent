@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>আমার এজেন্ট</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#0f1410;color:#eef3ee;display:flex;flex-direction:column;height:100dvh}
+  header{padding:14px 16px;background:#16201a;font-weight:700;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+  header button{background:none;border:1px solid #3a4a3f;color:#cfe3d2;border-radius:8px;padding:6px 10px;font-size:13px}
+  #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:85%;padding:10px 14px;border-radius:16px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .me{align-self:flex-end;background:#1f6f43;color:#fff;border-bottom-right-radius:4px}
+  .ai{align-self:flex-start;background:#1c2a20;border-bottom-left-radius:4px}
+  .err{align-self:center;background:#4a1f1f;color:#ffd7d7;font-size:14px}
+  form{display:flex;gap:8px;padding:12px;background:#16201a}
+  input{flex:1;padding:12px;border-radius:12px;border:1px solid #3a4a3f;background:#0f1410;color:#eef3ee;font-size:16px}
+  form button{padding:12px 18px;border:none;border-radius:12px;background:#1f6f43;color:#fff;font-size:16px;font-weight:700}
+</style>
+</head>
+<body>
+<header>আমার এজেন্ট <button id="setupBtn" type="button">সেটিং</button></header>
+<div id="chat"></div>
+<form id="form">
+  <input id="text" placeholder="এখানে লেখো…" autocomplete="off">
+  <button type="submit">পাঠাও</button>
+</form>
+<script>
+  const chat = document.getElementById('chat');
+  const form = document.getElementById('form');
+  const text = document.getElementById('text');
+  let history = JSON.parse(localStorage.getItem('agent_history') || '[]');
+  function addMsg(cls, content) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + cls;
+    div.textContent = content;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+    return div;
+  }
+  history.forEach(m => addMsg(m.role === 'user' ? 'me' : 'ai', m.content));
+  if (!history.length) addMsg('ai', 'আসসালামু আলাইকুম হানিফ। আমি তোমার নিজের এজেন্ট। প্রথমে উপরের সেটিং বোতামে সার্ভারের ঠিকানা আর পিন বসাও।');
+  document.getElementById('setupBtn').onclick = () => {
+    const url = prompt('সার্ভারের ঠিকানা (Worker URL):', localStorage.getItem('agent_url') || '');
+    if (url === null) return;
+    localStorage.setItem('agent_url', url.trim());
+    const pin = prompt('তোমার পিন:', localStorage.getItem('agent_pin') || '');
+    if (pin === null) return;
+    localStorage.setItem('agent_pin', pin.trim());
+    addMsg('ai', 'সেটিং হয়ে গেছে। এখন লিখে পাঠাও।');
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const value = text.value.trim();
+    if (!value) return;
+    const url = localStorage.getItem('agent_url');
+    const pin = localStorage.getItem('agent_pin');
+    if (!url || !pin) { addMsg('err', 'আগে সেটিং বোতামে সার্ভারের ঠিকানা আর পিন বসাও।'); return; }
+    text.value = '';
+    addMsg('me', value);
+    history.push({ role: 'user', content: value });
+    const waiting = addMsg('ai', 'ভাবছি…');
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Agent-Pin': pin },
+        body: JSON.stringify({ messages: history.slice(-20) })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'সমস্যা হয়েছে');
+      waiting.textContent = data.reply;
+      history.push({ role: 'assistant', content: data.reply });
+      localStorage.setItem('agent_history', JSON.stringify(history.slice(-100)));
+    } catch (err) {
+      waiting.className = 'msg err';
+      waiting.textContent = err.message;
+    }
+    chat.scrollTop = chat.scrollHeight;
+  };
+</script>
+</body>
+</html>
