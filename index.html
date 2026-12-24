@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>আমার এজেন্ট</title>
+<title>ছায়া</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#0f1410;color:#eef3ee;display:flex;flex-direction:column;height:100dvh}
@@ -14,70 +14,135 @@
   .me{align-self:flex-end;background:#1f6f43;color:#fff;border-bottom-right-radius:4px}
   .ai{align-self:flex-start;background:#1c2a20;border-bottom-left-radius:4px}
   .err{align-self:center;background:#4a1f1f;color:#ffd7d7;font-size:14px}
-  form{display:flex;gap:8px;padding:12px;background:#16201a}
-  input{flex:1;padding:12px;border-radius:12px;border:1px solid #3a4a3f;background:#0f1410;color:#eef3ee;font-size:16px}
-  form button{padding:12px 18px;border:none;border-radius:12px;background:#1f6f43;color:#fff;font-size:16px;font-weight:700}
+  .msg img{max-width:220px;border-radius:10px;display:block}
+  #preview{display:none;padding:8px 12px;background:#16201a;align-items:center;gap:10px}
+  #preview img{height:52px;border-radius:8px}
+  #preview button{background:#4a1f1f;color:#ffd7d7;border:none;border-radius:8px;padding:6px 10px}
+  form{display:flex;gap:8px;padding:12px;background:#16201a;align-items:center}
+  input[type=text]{flex:1;padding:12px;border-radius:20px;border:1px solid #3a4a3f;background:#0f1410;color:#eef3ee;font-size:16px;min-width:0}
+  .round{width:44px;height:44px;flex:none;border:none;border-radius:50%;font-size:19px;display:flex;align-items:center;justify-content:center}
+  #attachBtn,#micBtn{background:#243328;color:#cfe3d2}
+  #micBtn.rec{background:#a33;color:#fff}
+  #sendBtn{background:#1f6f43;color:#fff;font-weight:700}
 </style>
 </head>
 <body>
-<header>আমার এজেন্ট <button id="setupBtn" type="button">সেটিং</button></header>
+<header><span><span style="display:inline-flex;width:34px;height:34px;border-radius:50%;background:#1f6f43;align-items:center;justify-content:center;margin-right:8px;vertical-align:middle">🌙</span>ছায়া</span> <span><button id="remindBtn" type="button">🔔 স্মরণ</button> <button id="setupBtn" type="button">সেটিং</button></span></header>
+<div id="today" style="display:none;padding:10px 14px;background:#1c2a20;font-size:14px;line-height:1.6"></div>
 <div id="chat"></div>
+<div id="preview"><img id="previewImg" alt=""><span>ছবি তৈরি</span><button id="removeImg" type="button">বাদ দাও</button></div>
 <form id="form">
-  <input id="text" placeholder="এখানে লেখো…" autocomplete="off">
-  <button type="submit">পাঠাও</button>
+  <button class="round" id="attachBtn" type="button" title="ছবি দাও">＋</button>
+  <input type="file" id="file" accept="image/*,.txt,.html,.htm,.js,.json,.csv,.md,.css" hidden>
+  <input type="text" id="text" placeholder="এখানে লেখো…" autocomplete="off">
+  <button class="round" id="micBtn" type="button" title="ভয়েস দাও">🎤</button>
+  <button class="round" id="sendBtn" type="submit" title="পাঠাও">↑</button>
 </form>
 <script>
-  const chat = document.getElementById('chat');
-  const form = document.getElementById('form');
-  const text = document.getElementById('text');
-  let history = JSON.parse(localStorage.getItem('agent_history') || '[]');
-  function addMsg(cls, content) {
-    const div = document.createElement('div');
-    div.className = 'msg ' + cls;
-    div.textContent = content;
-    chat.appendChild(div);
-    chat.scrollTop = chat.scrollHeight;
-    return div;
-  }
-  history.forEach(m => addMsg(m.role === 'user' ? 'me' : 'ai', m.content));
-  if (!history.length) addMsg('ai', 'আসসালামু আলাইকুম হানিফ। আমি তোমার নিজের এজেন্ট। প্রথমে উপরের সেটিং বোতামে সার্ভারের ঠিকানা আর পিন বসাও।');
-  document.getElementById('setupBtn').onclick = () => {
-    const url = prompt('সার্ভারের ঠিকানা (Worker URL):', localStorage.getItem('agent_url') || '');
-    if (url === null) return;
-    localStorage.setItem('agent_url', url.trim());
-    const pin = prompt('তোমার পিন:', localStorage.getItem('agent_pin') || '');
-    if (pin === null) return;
-    localStorage.setItem('agent_pin', pin.trim());
-    addMsg('ai', 'সেটিং হয়ে গেছে। এখন লিখে পাঠাও।');
-  };
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const value = text.value.trim();
-    if (!value) return;
-    const url = localStorage.getItem('agent_url');
-    const pin = localStorage.getItem('agent_pin');
-    if (!url || !pin) { addMsg('err', 'আগে সেটিং বোতামে সার্ভারের ঠিকানা আর পিন বসাও।'); return; }
-    text.value = '';
-    addMsg('me', value);
-    history.push({ role: 'user', content: value });
-    const waiting = addMsg('ai', 'ভাবছি…');
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Agent-Pin': pin },
-        body: JSON.stringify({ messages: history.slice(-20) })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'সমস্যা হয়েছে');
-      waiting.textContent = data.reply;
-      history.push({ role: 'assistant', content: data.reply });
-      localStorage.setItem('agent_history', JSON.stringify(history.slice(-100)));
-    } catch (err) {
-      waiting.className = 'msg err';
-      waiting.textContent = err.message;
+  const chat=document.getElementById('chat'),form=document.getElementById('form'),text=document.getElementById('text');
+  const preview=document.getElementById('preview'),previewImg=document.getElementById('previewImg');
+  let history=JSON.parse(localStorage.getItem('agent_history')||'[]');
+  let pendingImage=null,pendingFile=null;
+  function addMsg(cls,content){const d=document.createElement('div');d.className='msg '+cls;d.textContent=content;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
+  history.forEach(m=>addMsg(m.role==='user'?'me':'ai',m.content));
+  if(!history.length)addMsg('ai','আসসালামু আলাইকুম হানিফ। আমি ছায়া, তোমার নিজের এজেন্ট। লিখতে পারো, 🎤 দিয়ে ভয়েস দিতে পারো, ＋ দিয়ে ছবি দিতে পারো।');
+  document.getElementById('setupBtn').onclick=()=>{
+    const url=prompt('সার্ভারের ঠিকানা (Worker URL):',localStorage.getItem('agent_url')||'');if(url===null)return;
+    localStorage.setItem('agent_url',url.trim());
+    const pin=prompt('তোমার পিন:',localStorage.getItem('agent_pin')||'');if(pin===null)return;
+    localStorage.setItem('agent_pin',pin.trim());addMsg('ai','সেটিং হয়ে গেছে। এখন লিখে পাঠাও।');};
+  function config(){const url=localStorage.getItem('agent_url'),pin=localStorage.getItem('agent_pin');
+    if(!url||!pin){addMsg('err','আগে সেটিং বোতামে সার্ভারের ঠিকানা আর পিন বসাও।');return null;}return{url,pin};}
+  async function callServer(payload){
+    const c=config();if(!c)return null;
+    const res=await fetch(c.url,{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Pin':c.pin},body:JSON.stringify(payload)});
+    const data=await res.json();if(!res.ok)throw new Error(data.error||'সমস্যা হয়েছে');return data;}
+  (async()=>{try{const data=await callServer({action:'load'});
+    if(data&&data.history&&data.history.length){history=data.history;chat.innerHTML='';
+      history.forEach(m=>addMsg(m.role==='user'?'me':'ai',m.content));
+      localStorage.setItem('agent_history',JSON.stringify(history));}}catch(e){}})();
+  document.getElementById('remindBtn').onclick=async()=>{
+    const t=prompt('কী মনে করিয়ে দেব?');if(!t)return;
+    const d=prompt('কোন তারিখে? (যেমন 2026-12-30, না দিলেও চলবে)','')||'';
+    try{await callServer({action:'remind_add',text:t,date:d});addMsg('ai','স্মরণ রাখলাম: '+t+(d?' ('+d+')':''));}
+    catch(e){addMsg('err',e.message);}};
+  (async()=>{try{const data=await callServer({action:'today'});if(!data)return;
+    const lines=[];
+    if(data.weather)lines.push('🌤️ '+data.weather);
+    if(data.shares&&data.shares.length)lines.push('📈 '+data.shares.join(' · '));
+    (data.reminders||[]).forEach(r=>lines.push('🔔 '+r.text+(r.date?' ('+r.date+')':'')));
+    if(lines.length){const box=document.getElementById('today');box.textContent=lines.join('\n');box.style.whiteSpace='pre-wrap';box.style.display='block';}
+  }catch(e){}})();
+  // পেস্ট করে ছবি দেওয়া
+  document.addEventListener('paste',e=>{
+    const item=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));
+    if(item){const f=item.getAsFile();if(f)handleImage(f);}
+  });
+  // ছবি
+  document.getElementById('attachBtn').onclick=()=>document.getElementById('file').click();
+  document.getElementById('file').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    if(!f.type.startsWith('image/')){
+      const t=await f.text();
+      pendingFile={name:f.name,content:t.slice(0,30000)};
+      previewImg.removeAttribute('src');preview.style.display='flex';
+      preview.querySelector('span').textContent='ফাইল: '+f.name+(t.length>30000?' (বড় ফাইল, প্রথম অংশ নেওয়া হয়েছে)':'');
+      e.target.value='';return;
     }
-    chat.scrollTop = chat.scrollHeight;
-  };
+    handleImage(f);e.target.value='';};
+  function handleImage(f){
+    const img=new Image();img.onload=()=>{
+      const scale=Math.min(1,1024/Math.max(img.width,img.height));
+      const cv=document.createElement('canvas');cv.width=img.width*scale;cv.height=img.height*scale;
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      pendingImage=cv.toDataURL('image/jpeg',0.82);
+      previewImg.src=pendingImage;preview.querySelector('span').textContent='ছবি তৈরি';preview.style.display='flex';};
+    img.src=URL.createObjectURL(f);}
+  document.getElementById('removeImg').onclick=()=>{pendingImage=null;pendingFile=null;preview.style.display='none';};
+  // ভয়েস
+  let recorder=null,chunks=[];
+  const micBtn=document.getElementById('micBtn');
+  micBtn.onclick=async()=>{
+    if(recorder&&recorder.state==='recording'){recorder.stop();return;}
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      recorder=new MediaRecorder(stream);chunks=[];
+      recorder.ondataavailable=e=>chunks.push(e.data);
+      recorder.onstop=async()=>{
+        micBtn.classList.remove('rec');micBtn.textContent='🎤';
+        stream.getTracks().forEach(t=>t.stop());
+        const blob=new Blob(chunks,{type:recorder.mimeType});
+        const buf=await blob.arrayBuffer();let bin='';const bytes=new Uint8Array(buf);
+        for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        const waiting=addMsg('ai','শুনছি…');
+        try{const data=await callServer({audio:btoa(bin)});
+          waiting.remove();
+          if(data&&data.text){text.value=data.text;text.focus();}
+          else addMsg('err','ভয়েস বোঝা যায়নি, আবার বলো।');
+        }catch(err){waiting.className='msg err';waiting.textContent=err.message;}};
+      recorder.start();micBtn.classList.add('rec');micBtn.textContent='⏹';
+    }catch(e){addMsg('err','মাইক চালু করা যায়নি। ব্রাউজারে মাইকের অনুমতি দাও।');}};
+  // পাঠানো
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const value=text.value.trim();
+    if(!value&&!pendingImage&&!pendingFile)return;
+    if(!config())return;
+    text.value='';
+    const bubble=addMsg('me',value||(pendingFile?'ফাইল পাঠালাম: '+pendingFile.name:'ছবি পাঠালাম'));
+    if(pendingImage){const im=document.createElement('img');im.src=pendingImage;bubble.prepend(im);}
+    let content=value||(pendingFile?'এই ফাইলটা দেখে সহজ বাংলায় বলো কী আছে।':'এই ছবিতে কী আছে, সহজ বাংলায় বলো।');
+    if(pendingFile)content+='\n\n--- ফাইল: '+pendingFile.name+' ---\n'+pendingFile.content;
+    history.push({role:'user',content});
+    const image=pendingImage;pendingImage=null;pendingFile=null;preview.style.display='none';
+    const waiting=addMsg('ai','ভাবছি…');
+    try{
+      const data=await callServer({messages:history.slice(-20),image:image||undefined});
+      waiting.textContent=data.reply;
+      history.push({role:'assistant',content:data.reply});
+      localStorage.setItem('agent_history',JSON.stringify(history.slice(-100)));
+    }catch(err){waiting.className='msg err';waiting.textContent=err.message;}
+    chat.scrollTop=chat.scrollHeight;};
 </script>
 </body>
 </html>
