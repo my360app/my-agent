@@ -37,7 +37,7 @@
 </style>
 </head>
 <body>
-<header><span><span style="display:inline-flex;width:34px;height:34px;border-radius:50%;background:#1f6f43;align-items:center;justify-content:center;margin-right:8px;vertical-align:middle">🌙</span>ছায়া <small style="font-size:11px;opacity:.6">৩</small></span> <span><button id="updateBtn" type="button"title="রিফ্রেশ">🔄</button> <button id="remindBtn" type="button">🔔 স্মরণ</button> <button id="setupBtn" type="button">সেটিং</button></span></header>
+<header><span><span style="display:inline-flex;width:34px;height:34px;border-radius:50%;background:#1f6f43;align-items:center;justify-content:center;margin-right:8px;vertical-align:middle">🌙</span>ছায়া <small style="font-size:11px;opacity:.6">৫</small></span> <span><button id="clearBtn" type="button" title="পুরনো কথা মুছো">🗑</button> <button id="updateBtn" type="button"title="রিফ্রেশ">🔄</button> <button id="remindBtn" type="button">🔔 স্মরণ</button> <button id="setupBtn" type="button">সেটিং</button></span></header>
 <div id="today" style="display:none;padding:10px 14px;background:#1c2a20;font-size:14px;line-height:1.6"></div>
 <div id="chat"></div>
 <div id="preview"><img id="previewImg" alt=""><span>ছবি তৈরি</span><button id="removeImg" type="button">বাদ দাও</button></div>
@@ -63,6 +63,11 @@
   function addMsg(cls,content){const d=document.createElement('div');d.className='msg '+cls;d.textContent=content;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
   history.forEach(m=>addMsg(m.role==='user'?'me':'ai',m.content));
   if(!history.length)addMsg('ai','আসসালামু আলাইকুম হানিফ। আমি ছায়া, তোমার নিজের এজেন্ট। লিখতে পারো, ভয়েস দিতে পারো, ＋ দিয়ে ছবি দিতে পারো।');
+  document.getElementById('clearBtn').onclick=async()=>{
+    if(!confirm('পুরনো সব কথা মুছে ফেলবে?'))return;
+    history=[];localStorage.removeItem('agent_history');chat.innerHTML='';
+    try{await callServer({action:'clear'});}catch(e){}
+    addMsg('ai','পুরনো কথা মুছে ফেললাম। নতুন করে শুরু করো।');};
   document.getElementById('updateBtn').onclick=()=>{
     const u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString());};
   document.getElementById('setupBtn').onclick=()=>{
@@ -164,7 +169,7 @@
     const value=text.value.trim();
     if(!value&&!pendingImage&&!pendingFile)return;
     if(!config())return;
-    text.value='';
+    text.value='';text.dispatchEvent(new Event('input'));
     const bubble=addMsg('me',value||(pendingFile?'ফাইল পাঠালাম: '+pendingFile.name:'ছবি পাঠালাম'));
     if(pendingImage){const im=document.createElement('img');im.src=pendingImage;bubble.prepend(im);}
     let content=value||(pendingFile?'এই ফাইলটা দেখে সহজ বাংলায় বলো কী আছে।':'এই ছবিতে কী আছে, সহজ বাংলায় বলো।');
