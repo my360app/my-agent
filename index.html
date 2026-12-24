@@ -19,11 +19,20 @@
   #preview img{height:52px;border-radius:8px}
   #preview button{background:#4a1f1f;color:#ffd7d7;border:none;border-radius:8px;padding:6px 10px}
   form{display:flex;gap:8px;padding:12px;background:#16201a;align-items:center}
-  input[type=text]{flex:1;padding:12px;border-radius:20px;border:1px solid #3a4a3f;background:#0f1410;color:#eef3ee;font-size:16px;min-width:0}
+  #inputWrap{flex:1;display:flex;align-items:center;gap:2px;padding:4px 4px 4px 6px;border-radius:24px;border:1px solid #3a4a3f;background:#0f1410;min-width:0}
+  input[type=text]{flex:1;padding:8px 2px;border:none;background:transparent;color:#eef3ee;font-size:16px;min-width:0;outline:none}
+  #inputWrap .round{width:38px;height:38px;font-size:17px}
   .round{width:44px;height:44px;flex:none;border:none;border-radius:50%;font-size:19px;display:flex;align-items:center;justify-content:center}
   #attachBtn,#micBtn{background:#243328;color:#cfe3d2}
   #micBtn.rec{background:#a33;color:#fff}
-  #sendBtn{background:#1f6f43;color:#fff;font-weight:700}
+  #recBar{display:none;flex:1;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:24px;border:1px solid #3a4a3f;background:#0f1410}
+  #recBar .bars{flex:1;display:flex;align-items:center;gap:3px;height:26px;overflow:hidden}
+  #recBar .bars i{width:3px;background:#7fc98f;border-radius:2px;animation:wave 1s infinite ease-in-out}
+  @keyframes wave{0%,100%{height:6px}50%{height:22px}}
+  #recDel{background:transparent;color:#e8a0a0}
+  #recStop{background:#a33;color:#fff}
+  #sendBtn{background:#1f6f43;color:#fff;font-weight:700;display:none}
+  #micBtn{background:transparent}
 </style>
 </head>
 <body>
@@ -32,11 +41,18 @@
 <div id="chat"></div>
 <div id="preview"><img id="previewImg" alt=""><span>ছবি তৈরি</span><button id="removeImg" type="button">বাদ দাও</button></div>
 <form id="form">
-  <button class="round" id="attachBtn" type="button" title="ছবি দাও">＋</button>
   <input type="file" id="file" accept="image/*,.txt,.html,.htm,.js,.json,.csv,.md,.css" hidden>
-  <input type="text" id="text" placeholder="এখানে লেখো…" autocomplete="off">
-  <button class="round" id="micBtn" type="button" title="ভয়েস দাও">🎤</button>
-  <button class="round" id="sendBtn" type="submit" title="পাঠাও">↑</button>
+  <div id="recBar">
+    <button class="round" id="recDel" type="button" title="বাদ দাও">🗑</button>
+    <div class="bars"></div>
+    <button class="round" id="recStop" type="button" title="থামাও">⏹</button>
+  </div>
+  <div id="inputWrap">
+    <button class="round" id="attachBtn" type="button" title="ছবি দাও" style="background:transparent;font-size:22px">＋</button>
+    <input type="text" id="text" placeholder="এখানে লেখো…" autocomplete="off">
+    <button class="round" id="micBtn" type="button" title="ভয়েস দাও"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button>
+    <button class="round" id="sendBtn" type="submit" title="পাঠাও">↑</button>
+  </div>
 </form>
 <script>
   const chat=document.getElementById('chat'),form=document.getElementById('form'),text=document.getElementById('text');
@@ -45,7 +61,7 @@
   let pendingImage=null,pendingFile=null;
   function addMsg(cls,content){const d=document.createElement('div');d.className='msg '+cls;d.textContent=content;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
   history.forEach(m=>addMsg(m.role==='user'?'me':'ai',m.content));
-  if(!history.length)addMsg('ai','আসসালামু আলাইকুম হানিফ। আমি ছায়া, তোমার নিজের এজেন্ট। লিখতে পারো, 🎤 দিয়ে ভয়েস দিতে পারো, ＋ দিয়ে ছবি দিতে পারো।');
+  if(!history.length)addMsg('ai','আসসালামু আলাইকুম হানিফ। আমি ছায়া, তোমার নিজের এজেন্ট। লিখতে পারো, ভয়েস দিতে পারো, ＋ দিয়ে ছবি দিতে পারো।');
   document.getElementById('setupBtn').onclick=()=>{
     const url=prompt('সার্ভারের ঠিকানা (Worker URL):',localStorage.getItem('agent_url')||'');if(url===null)return;
     localStorage.setItem('agent_url',url.trim());
@@ -105,6 +121,14 @@
       previewImg.src=pendingImage;preview.querySelector('span').textContent='ছবি তৈরি';preview.style.display='flex';};
     img.src=URL.createObjectURL(f);}
   document.getElementById('removeImg').onclick=()=>{pendingImage=null;pendingFile=null;preview.style.display='none';};
+  const recBar=document.getElementById('recBar'),inputWrap=document.getElementById('inputWrap');
+  recBar.querySelector('.bars').innerHTML=Array.from({length:28},(_,i)=>'<i style="animation-delay:'+(i*0.07)+'s"></i>').join('');
+  function showRec(on){recBar.style.display=on?'flex':'none';inputWrap.style.display=on?'none':'flex';}
+  document.getElementById('recDel').onclick=()=>{window._cancelRec=true;
+    if(window._rec)window._rec.stop();if(recorder&&recorder.state==='recording')recorder.stop();
+    text.value='';text.dispatchEvent(new Event('input'));showRec(false);};
+  document.getElementById('recStop').onclick=()=>{
+    if(window._rec)window._rec.stop();if(recorder&&recorder.state==='recording')recorder.stop();};
   // ভয়েস
   let recorder=null,chunks=[];
   const micBtn=document.getElementById('micBtn');
@@ -112,11 +136,11 @@
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(SR){
       if(window._rec){window._rec.stop();return;}
-      const rec=new SR();window._rec=rec;rec.lang='bn-BD';rec.interimResults=false;
-      micBtn.classList.add('rec');micBtn.textContent='⏹';
-      rec.onresult=e=>{const t=e.results[0][0].transcript;if(t){text.value=t;text.focus();}};
-      rec.onerror=()=>{addMsg('err','ভয়েস বোঝা যায়নি, আবার বলো।');};
-      rec.onend=()=>{window._rec=null;micBtn.classList.remove('rec');micBtn.textContent='🎤';};
+      const rec=new SR();window._rec=rec;rec.lang='bn-BD';rec.interimResults=true;rec.continuous=true;const base=text.value?text.value+' ':'';
+      showRec(true);
+      rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;text.value=base+t;text.dispatchEvent(new Event('input'));};
+      rec.onerror=()=>{showRec(false);addMsg('err','ভয়েস বোঝা যায়নি, আবার বলো।');};
+      rec.onend=()=>{window._rec=null;showRec(false);if(window._cancelRec){window._cancelRec=false;text.value='';text.dispatchEvent(new Event('input'));}text.focus();};
       try{rec.start();return;}catch(e){window._rec=null;micBtn.classList.remove('rec');micBtn.textContent='🎤';}
     }
     if(recorder&&recorder.state==='recording'){recorder.stop();return;}
@@ -125,7 +149,7 @@
       recorder=new MediaRecorder(stream);chunks=[];
       recorder.ondataavailable=e=>chunks.push(e.data);
       recorder.onstop=async()=>{
-        micBtn.classList.remove('rec');micBtn.textContent='🎤';
+        showRec(false);
         stream.getTracks().forEach(t=>t.stop());
         const blob=new Blob(chunks,{type:recorder.mimeType});
         const buf=await blob.arrayBuffer();let bin='';const bytes=new Uint8Array(buf);
@@ -133,11 +157,13 @@
         const waiting=addMsg('ai','শুনছি…');
         try{const data=await callServer({audio:btoa(bin)});
           waiting.remove();
-          if(data&&data.text){text.value=data.text;text.focus();}
+          if(data&&data.text){text.value=data.text;text.dispatchEvent(new Event('input'));text.focus();}
           else addMsg('err','ভয়েস বোঝা যায়নি, আবার বলো।');
         }catch(err){waiting.className='msg err';waiting.textContent=err.message;}};
-      recorder.start();micBtn.classList.add('rec');micBtn.textContent='⏹';
+      recorder.start();showRec(true);
     }catch(e){addMsg('err','মাইক চালু করা যায়নি। ব্রাউজারে মাইকের অনুমতি দাও।');}};
+  text.addEventListener('input',()=>{
+    document.getElementById('sendBtn').style.display=text.value.trim()?'flex':'none';});
   // পাঠানো
   form.onsubmit=async e=>{
     e.preventDefault();
