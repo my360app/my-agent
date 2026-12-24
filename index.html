@@ -109,6 +109,16 @@
   let recorder=null,chunks=[];
   const micBtn=document.getElementById('micBtn');
   micBtn.onclick=async()=>{
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(SR){
+      if(window._rec){window._rec.stop();return;}
+      const rec=new SR();window._rec=rec;rec.lang='bn-BD';rec.interimResults=false;
+      micBtn.classList.add('rec');micBtn.textContent='⏹';
+      rec.onresult=e=>{const t=e.results[0][0].transcript;if(t){text.value=t;text.focus();}};
+      rec.onerror=()=>{addMsg('err','ভয়েস বোঝা যায়নি, আবার বলো।');};
+      rec.onend=()=>{window._rec=null;micBtn.classList.remove('rec');micBtn.textContent='🎤';};
+      try{rec.start();return;}catch(e){window._rec=null;micBtn.classList.remove('rec');micBtn.textContent='🎤';}
+    }
     if(recorder&&recorder.state==='recording'){recorder.stop();return;}
     try{
       const stream=await navigator.mediaDevices.getUserMedia({audio:true});
