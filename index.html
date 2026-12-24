@@ -71,7 +71,13 @@
     if(data.weather)lines.push('🌤️ '+data.weather);
     if(data.shares&&data.shares.length)lines.push('📈 '+data.shares.join(' · '));
     (data.reminders||[]).forEach(r=>lines.push('🔔 '+r.text+(r.date?' ('+r.date+')':'')));
-    if(lines.length){const box=document.getElementById('today');box.textContent=lines.join('\n');box.style.whiteSpace='pre-wrap';box.style.display='block';}
+    if(lines.length){const box=document.getElementById('today');
+      box.innerHTML='<div id="todayHead" style="cursor:pointer">🌤️ আজকের খবর ▸</div><div id="todayBody" style="display:none;white-space:pre-wrap;margin-top:6px"></div>';
+      box.querySelector('#todayBody').textContent=lines.join('\n');
+      box.querySelector('#todayHead').onclick=()=>{const b=box.querySelector('#todayBody');
+        const open=b.style.display==='none';b.style.display=open?'block':'none';
+        box.querySelector('#todayHead').textContent=open?'🌤️ আজকের খবর ▾':'🌤️ আজকের খবর ▸';};
+      box.style.display='block';}
   }catch(e){}})();
   // পেস্ট করে ছবি দেওয়া
   document.addEventListener('paste',e=>{
